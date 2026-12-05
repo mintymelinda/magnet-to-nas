@@ -84,9 +84,21 @@ jobs:
             }
           }
 
+          foreach ($required in @('RPC TARGET:', 'REQUEST-STREAM:', 'RESPONSE-HEADERS:', 'READ-BODY:', 'elapsed-ms=')) {
+            if ($handler -notmatch [regex]::Escape($required)) {
+              throw "Torrent handler is missing RPC timing diagnostics: $required"
+            }
+          }
+
           if ($handler -match 'MessageBox\]::Show\("(Added to Transmission|Already exists in Transmission)') {
             throw 'Torrent handler must not show dialogs for successful adds or duplicates.'
           }
+
+      - name: Test Transmission RPC session retry and response timing
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          & '.\tests\test-torrent-rpc.ps1'
 
       - name: Parse and validate Windows Script Host launcher
         shell: powershell
@@ -103,5 +115,4 @@ jobs:
           if ($launcherExitCode -ne 2) {
             throw "Expected launcher argument validation exit code 2, got $launcherExitCode."
           }
-          # The expected native exit code must not become the Actions step's exit code.
           $global:LASTEXITCODE = 0

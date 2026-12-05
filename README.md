@@ -60,6 +60,8 @@ When delete-after-add is enabled, only a local `.torrent` file that Transmission
 - Do not select `powershell.exe` as the application. Choose **Magnet to NAS**.
 - Check `%LOCALAPPDATA%\MagnetToNAS\logs\magnet-to-nas.log` for RPC or file errors. Duplicate torrents are logged as duplicates, not failures.
 
+For slow .torrent additions, the log now separates DNS lookup, request-stream setup, request-body send, time waiting for the HTTP response headers, response-body read, and total request time. The `RESPONSE-HEADERS` measurement is the most useful indicator of time spent waiting for Transmission or a proxy after the request body was sent. Each HTTP RPC attempt has a 60-second timeout. The log also notes whether the configured system proxy is bypassed for the RPC destination; it does not record the RPC password or Authorization header.
+
 ## Security
 
 Credentials are stored as a DPAPI-encrypted secure string scoped to the Windows user who installed the handler. The config file is not portable to another Windows account or machine. RPC traffic uses HTTP; use this only on a trusted LAN or place the RPC endpoint behind an appropriately secured HTTPS reverse proxy.
