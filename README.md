@@ -21,7 +21,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 
 The installer asks for the Transmission RPC URL and credentials. It registers **Magnet to NAS** as a per-user Windows application for both the `magnet:` URL scheme and `.torrent` files. It then opens the Windows Default Apps page for Magnet to NAS. Set **Magnet to NAS** as the default for both **MAGNET** and **.torrent**. Windows protects the user's default-app choice, so this is a required approval; the installer does not silently take over existing defaults.
 
-The default RPC URL is:
+The installer also asks whether to delete the local `.torrent` file after Transmission confirms a new torrent was added. This defaults to **No**. The default RPC URL is:
 
 ```
 http://bigstorageparty.local:9091/transmission/rpc/
@@ -50,7 +50,7 @@ Re-run `install.ps1` to update the installed handlers or change the RPC endpoint
 
 Run `uninstall.ps1` to remove this user's Magnet to NAS registrations and installed files. It does not change Transmission or remove torrents. If Magnet to NAS was selected as the Windows default for MAGNET or .torrent, choose another handler in Windows Default Apps after uninstalling.
 
-Logs are written to `%LOCALAPPDATA%\MagnetToNAS\logs\magnet-to-nas.log`.
+When delete-after-add is enabled, only a local `.torrent` file that Transmission explicitly confirms as newly added is deleted. Duplicate files and files involved in failed or ambiguous requests are kept. This does not delete the torrent or its data from Transmission. Logs are written to `%LOCALAPPDATA%\MagnetToNAS\logs\magnet-to-nas.log`.
 
 ## Troubleshooting
 
