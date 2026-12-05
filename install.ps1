@@ -30,6 +30,11 @@ if ($useAuth -match '^(y|yes)$') {
     $encryptedPassword = ConvertFrom-SecureString $securePassword
 }
 New-Item -ItemType Directory -Force -Path $installDir, $logDir | Out-Null
+$backupPath = Join-Path $installDir 'previous-magnet-association.reg'
+if ((Test-Path $protocolKey) -and -not (Test-Path $backupPath)) {
+    & reg.exe export 'HKCU\\Software\\Classes\\magnet' $backupPath /y | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Could not back up the existing magnet: association; no registry changes were made.' }
+}
 Copy-Item -LiteralPath $sourceHandler -Destination $handlerPath -Force
 $config = [ordered]@{ rpcUrl = $rpcUrl; authentication = ($useAuth -match '^(y|yes)$'); username = $username; encryptedPassword = $encryptedPassword }
 $config | ConvertTo-Json | Set-Content -LiteralPath $configPath -Encoding UTF8
