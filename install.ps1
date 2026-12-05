@@ -11,7 +11,7 @@ $sourceTorrentHandler = Join-Path $PSScriptRoot 'add-torrent-file.ps1'
 $torrentLauncherPath = Join-Path $installDir 'launch-torrent.vbs'
 $sourceTorrentLauncher = Join-Path $PSScriptRoot 'launch-torrent.vbs'
 $protocolKey = 'HKCU:\Software\Classes\magnet'
-$rpcDefault = 'http://bigstorageparty.local:9091/transmission/rpc/'
+$rpcDefault = 'http://localhost:9091/transmission/rpc/'
 $powershellExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 if (-not (Test-Path -LiteralPath $powershellExe)) { throw 'Windows PowerShell 5.1 was not found at the expected Windows system path.' }
 if (-not (Test-Path -LiteralPath $sourceHandler)) { throw 'add-magnet.ps1 is missing. Run the installer from the cloned repository directory.' }
