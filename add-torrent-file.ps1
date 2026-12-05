@@ -144,6 +144,7 @@ try {
     }
 
     $currentStage = 'Transmission RPC DNS lookup'
+    Write-Log "RPC DNS START: host=$($rpcUri.DnsSafeHost)"
     $dnsTimer = [System.Diagnostics.Stopwatch]::StartNew()
     $addresses = [System.Net.Dns]::GetHostAddresses($rpcUri.DnsSafeHost)
     $dnsTimer.Stop()
