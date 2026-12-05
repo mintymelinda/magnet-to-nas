@@ -23,5 +23,5 @@ End If
 
 ' WScript runs this command without opening a console window. Keep every
 ' path and the incoming file argument quoted, including paths with spaces.
-command = """" & powershellExe & """ -NoLogo -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File """ & handlerPath & """ """ & torrentPath & """"
+command = """" & powershellExe & """ -NoLogo -NoProfile -WindowStyle Hidden -STA -ExecutionPolicy Bypass -File """ & handlerPath & """ """ & torrentPath & """"
 shell.Run command, 0, False
