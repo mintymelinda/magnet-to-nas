@@ -67,20 +67,25 @@ try {
     $fileName = [IO.Path]::GetFileName($resolvedPath)
     if ($result.arguments.'torrent-duplicate') {
         $torrentName = $result.arguments.'torrent-duplicate'.name
-        Write-Log "DUPLICATE FILE: $fileName ($torrentName)"
-        try {
-            Add-Type -AssemblyName PresentationFramework
-            [System.Windows.MessageBox]::Show("Already exists in Transmission: $torrentName", 'Magnet to NAS') | Out-Null
-        } catch {}
+        Write-Log "DUPLICATE FILE: $fileName ($torrentName); local file kept"
     } elseif ($result.arguments.'torrent-added') {
         $torrentName = $result.arguments.'torrent-added'.name
         Write-Log "ADDED FILE: $fileName ($torrentName)"
-        try {
-            Add-Type -AssemblyName PresentationFramework
-            [System.Windows.MessageBox]::Show("Added to Transmission: $torrentName", 'Magnet to NAS') | Out-Null
-        } catch {}
+
+        # Only delete the local download after Transmission explicitly confirms
+        # a new torrent was added. Duplicate files and failed RPC requests remain.
+        if ($config.deleteTorrentAfterAdd -eq $true) {
+            try {
+                Remove-Item -LiteralPath $resolvedPath -Force -ErrorAction Stop
+                Write-Log "DELETED LOCAL TORRENT FILE AFTER ADD: $fileName"
+            } catch {
+                # The torrent is already safely in Transmission; report cleanup
+                # failure in the log without showing a success or error popup.
+                Write-Log "LOCAL TORRENT CLEANUP FAILED: $fileName; $($_.Exception.Message)"
+            }
+        }
     } else {
-        Write-Log "ACCEPTED FILE: $fileName"
+        Write-Log "ACCEPTED FILE: $fileName; no torrent-added response, local file kept"
     }
 
     if ((Test-Path $logPath) -and ((Get-Date) - (Get-Item $logPath).LastWriteTime -gt [TimeSpan]::FromDays(30))) {
