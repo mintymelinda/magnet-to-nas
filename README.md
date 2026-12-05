@@ -21,10 +21,10 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 
 The installer asks for the Transmission RPC URL and credentials. It registers **Magnet to NAS** as a per-user Windows application for both the `magnet:` URL scheme and `.torrent` files. It then opens the Windows Default Apps page for Magnet to NAS. Set **Magnet to NAS** as the default for both **MAGNET** and **.torrent**. Windows protects the user's default-app choice, so this is a required approval; the installer does not silently take over existing defaults.
 
-The installer also asks whether to delete the local `.torrent` file after Transmission confirms a new torrent was added. This defaults to **No**. The default RPC URL is:
+The installer defaults the RPC URL to `http://localhost:9091/transmission/rpc/`. This is appropriate when Transmission runs on the same Windows PC. If Transmission runs on another computer or a NAS, replace `localhost` in the installer prompt with that server's LAN hostname or IP address, keeping the `/transmission/rpc/` path. The installer also asks whether to delete the local `.torrent` file after Transmission confirms a new torrent was added. This defaults to **No**. The default RPC URL is:
 
 ```
-http://bigstorageparty.local:9091/transmission/rpc/
+http://localhost:9091/transmission/rpc/
 ```
 
 The password is encrypted with Windows DPAPI for the current Windows user. The handlers and configuration are installed under `%LOCALAPPDATA%\MagnetToNAS`. No administrator privileges should be needed.
@@ -54,8 +54,9 @@ When delete-after-add is enabled, only a local `.torrent` file that Transmission
 
 ## Troubleshooting
 
-- Check that `http://bigstorageparty.local:9091/transmission/web/` opens in your browser.
-- Confirm the RPC URL is `http://bigstorageparty.local:9091/transmission/rpc/`.
+- When Transmission runs on this PC, check that `http://localhost:9091/transmission/web/` opens in your browser.
+- When Transmission runs on another computer or a NAS, check that its web UI opens using the configured LAN hostname or IP address.
+- Confirm the configured RPC URL uses the correct server address and ends in `/transmission/rpc/`.
 - In Windows Settings → Apps → Default apps, confirm **Magnet to NAS** is assigned to **MAGNET** and **.torrent**.
 - Do not select `powershell.exe` as the application. Choose **Magnet to NAS**.
 - Check `%LOCALAPPDATA%\MagnetToNAS\logs\magnet-to-nas.log` for RPC or file errors. Duplicate torrents are logged as duplicates, not failures.
