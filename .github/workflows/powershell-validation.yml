@@ -46,6 +46,24 @@ jobs:
           $installer = Get-Content -LiteralPath 'install.ps1' -Raw
           $handler = Get-Content -LiteralPath 'add-torrent-file.ps1' -Raw
           $launcher = Get-Content -LiteralPath 'launch-torrent.vbs' -Raw
+          $readme = Get-Content -LiteralPath 'README.md' -Raw
+          $expectedRpcDefault = 'http://localhost:9091/transmission/rpc/'
+
+          if ($installer -notmatch [regex]::Escape($expectedRpcDefault)) {
+            throw 'Installer must use localhost as the generic Transmission RPC default.'
+          }
+          if ($readme -notmatch [regex]::Escape($expectedRpcDefault)) {
+            throw 'README must document the generic localhost RPC default.'
+          }
+
+          # Keep the repository free of the original machine-specific host.
+          $machineSpecificHost = 'bigstorageparty' + '.local'
+          $trackedFiles = git ls-files
+          foreach ($trackedFile in $trackedFiles) {
+            if ((Get-Content -LiteralPath $trackedFile -Raw) -match [regex]::Escape($machineSpecificHost)) {
+              throw "Machine-specific hostname found in tracked file: $trackedFile"
+            }
+          }
 
           foreach ($required in @('FileAssociations', 'OpenWithProgids', '.torrent', 'launch-torrent.vbs', 'wscript.exe')) {
             if ($installer -notmatch [regex]::Escape($required)) {
