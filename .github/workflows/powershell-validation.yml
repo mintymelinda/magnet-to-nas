@@ -65,6 +65,29 @@ jobs:
             }
           }
 
+      - name: Check quiet success and opt-in torrent cleanup
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = Get-Content -LiteralPath 'install.ps1' -Raw
+          $handler = Get-Content -LiteralPath 'add-torrent-file.ps1' -Raw
+
+          foreach ($required in @('deleteTorrentAfterAdd', 'Delete the local .torrent file')) {
+            if ($installer -notmatch [regex]::Escape($required)) {
+              throw "Installer is missing delete-after-add option: $required"
+            }
+          }
+
+          foreach ($required in @('if ($config.deleteTorrentAfterAdd -eq $true)', "Remove-Item -LiteralPath $resolvedPath", 'DELETED LOCAL TORRENT FILE AFTER ADD', 'LOCAL TORRENT CLEANUP FAILED')) {
+            if ($handler -notmatch [regex]::Escape($required)) {
+              throw "Torrent handler is missing expected cleanup behavior: $required"
+            }
+          }
+
+          if ($handler -match 'MessageBox\]::Show\("(Added to Transmission|Already exists in Transmission)') {
+            throw 'Torrent handler must not show dialogs for successful adds or duplicates.'
+          }
+
       - name: Parse and validate Windows Script Host launcher
         shell: powershell
         run: |
