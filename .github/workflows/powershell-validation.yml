@@ -73,3 +73,5 @@ jobs:
           if ($launcherExitCode -ne 2) {
             throw "Expected launcher argument validation exit code 2, got $launcherExitCode."
           }
+          # The expected native exit code must not become the Actions step's exit code.
+          $global:LASTEXITCODE = 0
