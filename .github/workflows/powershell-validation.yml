@@ -1,0 +1,59 @@
+name: PowerShell validation
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+jobs:
+  powershell-5-1:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Parse PowerShell scripts with Windows PowerShell
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $scripts = Get-ChildItem -Path . -Filter '*.ps1' -File -Recurse
+          if (-not $scripts) {
+            throw 'No PowerShell scripts were found.'
+          }
+
+          foreach ($script in $scripts) {
+            $tokens = $null
+            $parseErrors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              $script.FullName,
+              [ref]$tokens,
+              [ref]$parseErrors
+            ) | Out-Null
+
+            if ($parseErrors.Count -gt 0) {
+              $details = $parseErrors | ForEach-Object { $_.ToString() }
+              throw ("PowerShell parse failure in {0}: {1}" -f $script.FullName, ($details -join '; '))
+            }
+
+            Write-Host "Parsed $($script.FullName)"
+          }
+
+      - name: Check torrent-file handler contract
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = Get-Content -LiteralPath 'install.ps1' -Raw
+          $handler = Get-Content -LiteralPath 'add-torrent-file.ps1' -Raw
+
+          foreach ($required in @('FileAssociations', 'OpenWithProgids', '.torrent')) {
+            if ($installer -notmatch [regex]::Escape($required)) {
+              throw "Installer is missing required .torrent registration: $required"
+            }
+          }
+
+          foreach ($required in @('metainfo', 'ToBase64String', 'torrent-add', 'X-Transmission-Session-Id')) {
+            if ($handler -notmatch [regex]::Escape($required)) {
+              throw "Torrent handler is missing required Transmission RPC behavior: $required"
+            }
+          }
