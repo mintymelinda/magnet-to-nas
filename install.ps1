@@ -8,6 +8,9 @@ $handlerPath = Join-Path $installDir 'add-magnet.ps1'
 $sourceHandler = Join-Path $PSScriptRoot 'add-magnet.ps1'
 $protocolKey = 'HKCU:\Software\Classes\magnet'
 $rpcDefault = 'http://bigstorageparty.local:9091/transmission/rpc/'
+$powershellExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+if (-not (Test-Path -LiteralPath $powershellExe)) { throw 'Windows PowerShell 5.1 was not found at the expected Windows system path.' }
+if (-not (Test-Path -LiteralPath $sourceHandler)) { throw 'add-magnet.ps1 is missing. Run the installer from the cloned repository directory.' }
 function Read-NonEmpty([string]$Prompt, [string]$Default = '') {
     while ($true) {
         if ($Default) { $value = Read-Host "$Prompt [$Default]"; if ([string]::IsNullOrWhiteSpace($value)) { $value = $Default } }
@@ -31,14 +34,17 @@ if ($useAuth -match '^(y|yes)$') {
 }
 New-Item -ItemType Directory -Force -Path $installDir, $logDir | Out-Null
 $backupPath = Join-Path $installDir 'previous-magnet-association.reg'
-if ((Test-Path $protocolKey) -and -not (Test-Path $backupPath)) {
+$existingCommandKey = Join-Path $protocolKey 'shell\open\command'
+$existingCommand = if (Test-Path $existingCommandKey) { (Get-Item $existingCommandKey).GetValue('') } else { '' }
+$alreadyOwnedByMagnetToNAS = $existingCommand -like '*MagnetToNAS*'
+if ((Test-Path $protocolKey) -and -not $alreadyOwnedByMagnetToNAS -and -not (Test-Path $backupPath)) {
     & reg.exe export 'HKCU\Software\Classes\magnet' $backupPath /y | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Could not back up the existing magnet: association; no registry changes were made.' }
 }
 Copy-Item -LiteralPath $sourceHandler -Destination $handlerPath -Force
 $config = [ordered]@{ rpcUrl = $rpcUrl; authentication = ($useAuth -match '^(y|yes)$'); username = $username; encryptedPassword = $encryptedPassword }
 $config | ConvertTo-Json | Set-Content -LiteralPath $configPath -Encoding UTF8
-$command = 'powershell.exe -NoLogo -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $handlerPath + '" "%1"'
+$command = '"' + $powershellExe + '" -NoLogo -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $handlerPath + '" "%1"'
 
 # Register an application-specific ProgID and advertise it to Windows Default Apps.
 # Windows 10/11 require the user to choose the default; an installer must not
