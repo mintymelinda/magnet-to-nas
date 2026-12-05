@@ -2,6 +2,8 @@
 param()
 $protocolKey = 'HKCU:\Software\Classes\magnet'
 $progIdKey = 'HKCU:\Software\Classes\MagnetToNAS'
+$torrentProgIdKey = 'HKCU:\Software\Classes\MagnetToNAS.Torrent'
+$torrentOpenWithKey = 'HKCU:\Software\Classes\.torrent\OpenWithProgids'
 $capabilitiesKey = 'HKCU:\Software\MagnetToNAS'
 $registeredAppsKey = 'HKCU:\Software\RegisteredApplications'
 $installDir = Join-Path $env:LOCALAPPDATA 'MagnetToNAS'
@@ -12,6 +14,13 @@ $currentCommand = if (Test-Path $commandKey) { (Get-Item $commandKey).GetValue('
 if ($currentCommand -like '*MagnetToNAS*') {
     if (Test-Path $protocolKey) { Remove-Item -LiteralPath $protocolKey -Recurse -Force }
     if (Test-Path $progIdKey) { Remove-Item -LiteralPath $progIdKey -Recurse -Force }
+    if (Test-Path $torrentProgIdKey) { Remove-Item -LiteralPath $torrentProgIdKey -Recurse -Force }
+    if (Test-Path $torrentOpenWithKey) {
+        Remove-ItemProperty -Path $torrentOpenWithKey -Name 'MagnetToNAS.Torrent' -ErrorAction SilentlyContinue
+        if ((Get-Item $torrentOpenWithKey).GetValueNames().Count -eq 0) {
+            Remove-Item -LiteralPath $torrentOpenWithKey -Force
+        }
+    }
     if (Test-Path $capabilitiesKey) { Remove-Item -LiteralPath $capabilitiesKey -Recurse -Force }
     if (Test-Path $registeredAppsKey) {
         Remove-ItemProperty -Path $registeredAppsKey -Name 'Magnet to NAS' -ErrorAction SilentlyContinue
@@ -43,5 +52,5 @@ if (Test-Path $installDir) {
     Remove-Item -LiteralPath $installDir -Recurse -Force
     Write-Host "Removed $installDir"
 }
-Write-Host 'If Magnet to NAS was selected as the Windows MAGNET default, choose another handler in Settings > Apps > Default apps.'
+Write-Host 'If Magnet to NAS was selected as the Windows MAGNET or .torrent default, choose another handler in Settings > Apps > Default apps.'
 Write-Host 'Transmission and existing torrents were not changed.'
