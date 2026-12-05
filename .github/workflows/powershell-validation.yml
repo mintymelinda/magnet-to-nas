@@ -45,6 +45,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $installer = Get-Content -LiteralPath 'install.ps1' -Raw
           $handler = Get-Content -LiteralPath 'add-torrent-file.ps1' -Raw
+          $launcher = Get-Content -LiteralPath 'launch-torrent.vbs' -Raw
 
           foreach ($required in @('FileAssociations', 'OpenWithProgids', '.torrent', 'launch-torrent.vbs', 'wscript.exe')) {
             if ($installer -notmatch [regex]::Escape($required)) {
@@ -55,6 +56,12 @@ jobs:
           foreach ($required in @('metainfo', 'ToBase64String', 'torrent-add', 'X-Transmission-Session-Id')) {
             if ($handler -notmatch [regex]::Escape($required)) {
               throw "Torrent handler is missing required Transmission RPC behavior: $required"
+            }
+          }
+
+          foreach ($required in @('WScript.Arguments(0)', 'add-torrent-file.ps1', '-STA', 'shell.Run command, 0, False')) {
+            if ($launcher -notmatch [regex]::Escape($required)) {
+              throw "Torrent launcher is missing required hidden-launch behavior: $required"
             }
           }
 
