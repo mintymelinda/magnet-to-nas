@@ -38,6 +38,8 @@ if ($useAuth -match '^(y|yes)$') {
     if ($securePassword.Length -eq 0) { throw 'Password cannot be empty when authentication is enabled.' }
     $encryptedPassword = ConvertFrom-SecureString $securePassword
 }
+$deleteTorrentAfterAddAnswer = (Read-Host 'Delete the local .torrent file after Transmission confirms a new torrent was added? [y/N]').Trim()
+$deleteTorrentAfterAdd = $deleteTorrentAfterAddAnswer -match '^(y|yes)$'
 New-Item -ItemType Directory -Force -Path $installDir, $logDir | Out-Null
 $backupPath = Join-Path $installDir 'previous-magnet-association.reg'
 $existingCommandKey = Join-Path $protocolKey 'shell\open\command'
@@ -50,7 +52,7 @@ if ((Test-Path $protocolKey) -and -not $alreadyOwnedByMagnetToNAS -and -not (Tes
 Copy-Item -LiteralPath $sourceHandler -Destination $handlerPath -Force
 Copy-Item -LiteralPath $sourceTorrentHandler -Destination $torrentHandlerPath -Force
 Copy-Item -LiteralPath $sourceTorrentLauncher -Destination $torrentLauncherPath -Force
-$config = [ordered]@{ rpcUrl = $rpcUrl; authentication = ($useAuth -match '^(y|yes)$'); username = $username; encryptedPassword = $encryptedPassword }
+$config = [ordered]@{ rpcUrl = $rpcUrl; authentication = ($useAuth -match '^(y|yes)$'); username = $username; encryptedPassword = $encryptedPassword; deleteTorrentAfterAdd = $deleteTorrentAfterAdd }
 $config | ConvertTo-Json | Set-Content -LiteralPath $configPath -Encoding UTF8
 $command = '"' + $powershellExe + '" -NoLogo -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $handlerPath + '" "%1"'
 $wscriptExe = Join-Path $env:SystemRoot 'System32\wscript.exe'
