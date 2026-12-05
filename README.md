@@ -1,14 +1,14 @@
 # Magnet to NAS
 
-Send Windows `magnet:` links directly to an existing Transmission RPC server on your NAS.
+Send Windows magnet links and downloaded `.torrent` files directly to an existing Transmission RPC server on your NAS.
 
-The project installs a per-user Windows URL protocol handler. It does not install Docker, Transmission, a browser extension, or a local torrent client.
+The project installs per-user Windows handlers. It does not install Docker, Transmission, a browser extension, or a local torrent client.
 
 ## Quick install
 
 Requirements:
 - Windows 10 or 11
-- PowerShell 5.1 or later
+- Windows PowerShell 5.1 or later
 - Git
 
 Clone the repository, then run the installer from PowerShell:
@@ -19,15 +19,23 @@ cd magnet-to-nas
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-The installer asks for the Transmission RPC URL and credentials. It registers **Magnet to NAS** as a per-user Windows application for the `magnet:` URL scheme, not as `powershell.exe`. It then opens the Windows Default Apps page for Magnet to NAS. Choose **Set default** (or assign the `MAGNET` link type to Magnet to NAS). Windows protects the user's default-app choice, so this is a required one-time approval; the installer does not bypass it. The default RPC URL is:
+The installer asks for the Transmission RPC URL and credentials. It registers **Magnet to NAS** as a per-user Windows application for both the `magnet:` URL scheme and `.torrent` files. It then opens the Windows Default Apps page for Magnet to NAS. Set **Magnet to NAS** as the default for both **MAGNET** and **.torrent**. Windows protects the user's default-app choice, so this is a required approval; the installer does not silently take over existing defaults.
+
+The default RPC URL is:
 
 ```
 http://bigstorageparty.local:9091/transmission/rpc/
 ```
 
-It stores the password encrypted with Windows DPAPI for the current Windows user, installs the handler under `%LOCALAPPDATA%\MagnetToNAS`, and registers the `magnet:` protocol for the current user. No administrator privileges should be needed.
+The password is encrypted with Windows DPAPI for the current Windows user. The handlers and configuration are installed under `%LOCALAPPDATA%\MagnetToNAS`. No administrator privileges should be needed.
 
-Once **Magnet to NAS** is selected as the `MAGNET` default in Windows Settings, click a magnet link and approve the browser's confirmation prompt.
+## Use it
+
+**Magnet links:** Click a `magnet:` link on a website and approve the browser's confirmation prompt. Windows opens the registered Magnet to NAS handler, which submits the magnet URI to Transmission.
+
+**Downloaded torrent files:** Download a `.torrent` file as usual. Once the download finishes, open the downloaded file from the browser's download list or your Downloads folder. Choose **Magnet to NAS** if Windows asks which application should open it. The handler reads the local torrent file and sends its metainfo to Transmission's `torrent-add` RPC method.
+
+The Windows file association controls what happens when a `.torrent` file is opened; it does not force every browser to open files automatically after downloading. To skip the extra click, enable the browser's own **Always open files of this type** / automatic-open option for `.torrent` files when the browser offers it.
 
 ## Transmission requirements
 
@@ -38,18 +46,19 @@ Once **Magnet to NAS** is selected as the `MAGNET` default in Windows Settings, 
 
 ## Maintenance
 
-Re-run `install.ps1` to update the installed handler or change the RPC endpoint and credentials.
+Re-run `install.ps1` to update the installed handlers or change the RPC endpoint and credentials.
 
-Run `uninstall.ps1` to remove this user's protocol registration and installed files. It does not change Transmission or remove torrents.
+Run `uninstall.ps1` to remove this user's Magnet to NAS registrations and installed files. It does not change Transmission or remove torrents. If Magnet to NAS was selected as the Windows default for MAGNET or .torrent, choose another handler in Windows Default Apps after uninstalling.
 
-Logs are written to `%LOCALAPPDATA%\MagnetToNAS\logs\` and old logs are pruned after 30 days.
+Logs are written to `%LOCALAPPDATA%\MagnetToNAS\logs\magnet-to-nas.log`.
 
 ## Troubleshooting
 
 - Check that `http://bigstorageparty.local:9091/transmission/web/` opens in your browser.
 - Confirm the RPC URL is `http://bigstorageparty.local:9091/transmission/rpc/`.
-- Check `%LOCALAPPDATA%\MagnetToNAS\logs\magnet-to-nas.log`.
-- A duplicate torrent is reported as a duplicate, not as a failure.
+- In Windows Settings → Apps → Default apps, confirm **Magnet to NAS** is assigned to **MAGNET** and **.torrent**.
+- Do not select `powershell.exe` as the application. Choose **Magnet to NAS**.
+- Check `%LOCALAPPDATA%\MagnetToNAS\logs\magnet-to-nas.log` for RPC or file errors. Duplicate torrents are logged as duplicates, not failures.
 
 ## Security
 
