@@ -13,6 +13,7 @@ function Write-Log([string]$Message) {
 }
 
 try {
+    Write-Log "START FILE HANDLER: $TorrentPath"
     if ([IO.Path]::GetExtension($TorrentPath) -ine '.torrent') {
         throw 'The selected file does not have a .torrent extension.'
     }
@@ -25,6 +26,7 @@ try {
 
     $resolvedPath = (Resolve-Path -LiteralPath $TorrentPath).ProviderPath
     $torrentBytes = [IO.File]::ReadAllBytes($resolvedPath)
+    Write-Log "READ FILE: $([IO.Path]::GetFileName($resolvedPath)); bytes=$($torrentBytes.Length)"
     if ($torrentBytes.Length -eq 0) { throw 'The selected .torrent file is empty.' }
     if ([char]($torrentBytes[0]) -ne 'd') {
         throw 'The selected file does not appear to be a valid bencoded .torrent file.'
@@ -58,15 +60,25 @@ try {
         paused = $false
     }
     $payload = @{ method = 'torrent-add'; arguments = $arguments } | ConvertTo-Json -Depth 8 -Compress
-    $response = Invoke-WebRequest -Uri $config.rpcUrl -Method Post -Headers $headers -Body ([Text.Encoding]::UTF8.GetBytes($payload)) -ContentType 'application/json' -UseBasicParsing -ErrorAction Stop
+    $response = Invoke-WebRequest -Uri $config.rpcUrl -Method Post -Headers $headers -Body $payload -ContentType 'application/json; charset=utf-8' -UseBasicParsing -ErrorAction Stop
     $result = $response.Content | ConvertFrom-Json
     if ($result.result -ne 'success') { throw "Transmission RPC error: $($result.result)" }
 
     $fileName = [IO.Path]::GetFileName($resolvedPath)
     if ($result.arguments.'torrent-duplicate') {
-        Write-Log "DUPLICATE FILE: $fileName ($($result.arguments.'torrent-duplicate'.name))"
+        $torrentName = $result.arguments.'torrent-duplicate'.name
+        Write-Log "DUPLICATE FILE: $fileName ($torrentName)"
+        try {
+            Add-Type -AssemblyName PresentationFramework
+            [System.Windows.MessageBox]::Show("Already exists in Transmission: $torrentName", 'Magnet to NAS') | Out-Null
+        } catch {}
     } elseif ($result.arguments.'torrent-added') {
-        Write-Log "ADDED FILE: $fileName ($($result.arguments.'torrent-added'.name))"
+        $torrentName = $result.arguments.'torrent-added'.name
+        Write-Log "ADDED FILE: $fileName ($torrentName)"
+        try {
+            Add-Type -AssemblyName PresentationFramework
+            [System.Windows.MessageBox]::Show("Added to Transmission: $torrentName", 'Magnet to NAS') | Out-Null
+        } catch {}
     } else {
         Write-Log "ACCEPTED FILE: $fileName"
     }
