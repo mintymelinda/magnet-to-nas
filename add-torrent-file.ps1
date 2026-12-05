@@ -26,7 +26,7 @@ try {
     $resolvedPath = (Resolve-Path -LiteralPath $TorrentPath).ProviderPath
     $torrentBytes = [IO.File]::ReadAllBytes($resolvedPath)
     if ($torrentBytes.Length -eq 0) { throw 'The selected .torrent file is empty.' }
-    if ([char]$torrentBytes[0] -ne 'd') {
+    if ([char]($torrentBytes[0]) -ne 'd') {
         throw 'The selected file does not appear to be a valid bencoded .torrent file.'
     }
 
