@@ -78,7 +78,7 @@ jobs:
             }
           }
 
-          foreach ($required in @('if ($config.deleteTorrentAfterAdd -eq $true)', "Remove-Item -LiteralPath $resolvedPath", 'DELETED LOCAL TORRENT FILE AFTER ADD', 'LOCAL TORRENT CLEANUP FAILED')) {
+          foreach ($required in @('if ($config.deleteTorrentAfterAdd -eq $true)', 'Remove-Item -LiteralPath $resolvedPath', 'DELETED LOCAL TORRENT FILE AFTER ADD', 'LOCAL TORRENT CLEANUP FAILED')) {
             if ($handler -notmatch [regex]::Escape($required)) {
               throw "Torrent handler is missing expected cleanup behavior: $required"
             }
