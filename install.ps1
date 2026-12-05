@@ -87,7 +87,7 @@ Set-Item -Path (Join-Path $protocolKey 'shell\open\command') -Value $command
 
 New-Item -Path $capabilitiesKey -Force | Out-Null
 New-ItemProperty -Path $capabilitiesKey -Name 'ApplicationName' -Value $applicationName -PropertyType String -Force | Out-Null
-New-ItemProperty -Path $capabilitiesKey -Name 'ApplicationDescription' -Value 'Send magnet links to Transmission on your NAS.' -PropertyType String -Force | Out-Null
+New-ItemProperty -Path $capabilitiesKey -Name 'ApplicationDescription' -Value 'Send magnet links and .torrent files to Transmission on your NAS.' -PropertyType String -Force | Out-Null
 $urlAssociationsKey = Join-Path $capabilitiesKey 'URLAssociations'
 New-Item -Path $urlAssociationsKey -Force | Out-Null
 New-ItemProperty -Path $urlAssociationsKey -Name 'magnet' -Value $progId -PropertyType String -Force | Out-Null
