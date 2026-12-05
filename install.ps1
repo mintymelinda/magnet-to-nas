@@ -39,12 +39,56 @@ Copy-Item -LiteralPath $sourceHandler -Destination $handlerPath -Force
 $config = [ordered]@{ rpcUrl = $rpcUrl; authentication = ($useAuth -match '^(y|yes)$'); username = $username; encryptedPassword = $encryptedPassword }
 $config | ConvertTo-Json | Set-Content -LiteralPath $configPath -Encoding UTF8
 $command = 'powershell.exe -NoLogo -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $handlerPath + '" "%1"'
+
+# Register an application-specific ProgID and advertise it to Windows Default Apps.
+# Windows 10/11 require the user to choose the default; an installer must not
+# silently overwrite the protected UserChoice association.
+$applicationName = 'Magnet to NAS'
+$progId = 'MagnetToNAS'
+$progIdKey = "HKCU:\Software\Classes\$progId"
+$capabilitiesKey = 'HKCU:\Software\MagnetToNAS\Capabilities'
+$registeredAppsKey = 'HKCU:\Software\RegisteredApplications'
+
+New-Item -Path $progIdKey -Force | Out-Null
+Set-Item -Path $progIdKey -Value 'Magnet to NAS URL'
+New-Item -Path (Join-Path $progIdKey 'shell\open\command') -Force | Out-Null
+Set-Item -Path (Join-Path $progIdKey 'shell\open\command') -Value $command
+
 New-Item -Path $protocolKey -Force | Out-Null
-Set-Item -Path $protocolKey -Value 'URL:Magnet Protocol'
+Set-Item -Path $protocolKey -Value $progId
 New-ItemProperty -Path $protocolKey -Name 'URL Protocol' -Value '' -PropertyType String -Force | Out-Null
 New-Item -Path (Join-Path $protocolKey 'shell\open\command') -Force | Out-Null
 Set-Item -Path (Join-Path $protocolKey 'shell\open\command') -Value $command
+
+New-Item -Path $capabilitiesKey -Force | Out-Null
+New-ItemProperty -Path $capabilitiesKey -Name 'ApplicationName' -Value $applicationName -PropertyType String -Force | Out-Null
+New-ItemProperty -Path $capabilitiesKey -Name 'ApplicationDescription' -Value 'Send magnet links to Transmission on your NAS.' -PropertyType String -Force | Out-Null
+$urlAssociationsKey = Join-Path $capabilitiesKey 'URLAssociations'
+New-Item -Path $urlAssociationsKey -Force | Out-Null
+New-ItemProperty -Path $urlAssociationsKey -Name 'magnet' -Value $progId -PropertyType String -Force | Out-Null
+New-Item -Path $registeredAppsKey -Force | Out-Null
+New-ItemProperty -Path $registeredAppsKey -Name $applicationName -Value 'Software\MagnetToNAS\Capabilities' -PropertyType String -Force | Out-Null
+
+# Tell Explorer and the Windows default-app UI that a new association exists.
+if (-not ('MagnetToNASShellNotify' -as [type])) {
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class MagnetToNASShellNotify {
+    [DllImport("shell32.dll")]
+    public static extern void SHChangeNotify(uint eventId, uint flags, IntPtr item1, IntPtr item2);
+}
+'@
+}
+[MagnetToNASShellNotify]::SHChangeNotify(0x08000000, 0x1003, [IntPtr]::Zero, [IntPtr]::Zero)
+Start-Sleep -Seconds 1
+
 Write-Host 'Installation complete.' -ForegroundColor Green
 Write-Host "RPC endpoint: $rpcUrl"
 Write-Host "Installed to: $installDir"
-Write-Host 'Click a magnet link to test. Windows may ask you to choose the handler the first time.'
+Write-Host 'Windows will now open Default Apps. Set Magnet to NAS as the handler for MAGNET links.'
+try {
+    Start-Process 'ms-settings:defaultapps?registeredAppUser=Magnet%20to%20NAS'
+} catch {
+    Write-Host 'Open Settings > Apps > Default apps, then choose Magnet to NAS and set it as the default for MAGNET.' -ForegroundColor Yellow
+}
