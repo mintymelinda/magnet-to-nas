@@ -6,7 +6,7 @@ $installDir = Join-Path $env:LOCALAPPDATA 'MagnetToNAS'
 $configPath = Join-Path $installDir 'config.json'
 $logDir = Join-Path $installDir 'logs'
 $logPath = Join-Path $logDir 'magnet-to-nas.log'
-$rpcTimeoutMilliseconds = 20000
+$rpcTimeoutMilliseconds = 60000
 
 function Write-Log([string]$Message) {
     if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Force -Path $logDir | Out-Null }
@@ -25,9 +25,11 @@ function Invoke-TransmissionHttpRequest {
         [Parameter(Mandatory = $true)][string]$Uri,
         [Parameter(Mandatory = $true)][string]$Payload,
         [Parameter(Mandatory = $true)][hashtable]$Headers,
-        [int]$TimeoutMilliseconds = 20000
+        [Parameter(Mandatory = $true)][string]$RequestLabel,
+        [int]$TimeoutMilliseconds = 60000
     )
 
+    $totalTimer = [System.Diagnostics.Stopwatch]::StartNew()
     $request = [System.Net.HttpWebRequest]::Create($Uri)
     $request.Method = 'POST'
     $request.ContentType = 'application/json; charset=utf-8'
@@ -37,6 +39,8 @@ function Invoke-TransmissionHttpRequest {
     $request.KeepAlive = $false
     $request.Timeout = $TimeoutMilliseconds
     $request.ReadWriteTimeout = $TimeoutMilliseconds
+    # Avoid the optional Expect: 100-continue round trip for these small LAN RPC posts.
+    $request.ServicePoint.Expect100Continue = $false
 
     foreach ($headerName in $Headers.Keys) {
         $request.Headers[$headerName] = [string]$Headers[$headerName]
@@ -44,15 +48,24 @@ function Invoke-TransmissionHttpRequest {
 
     $bodyBytes = [Text.Encoding]::UTF8.GetBytes($Payload)
     $request.ContentLength = $bodyBytes.Length
+
+    $timer = [System.Diagnostics.Stopwatch]::StartNew()
     $requestStream = $request.GetRequestStream()
+    $timer.Stop()
+    Write-Log "RPC $RequestLabel REQUEST-STREAM: elapsed-ms=$($timer.ElapsedMilliseconds)"
+
+    $timer.Restart()
     try {
         $requestStream.Write($bodyBytes, 0, $bodyBytes.Length)
     } finally {
         $requestStream.Dispose()
     }
+    $timer.Stop()
+    Write-Log "RPC $RequestLabel SEND-BODY: elapsed-ms=$($timer.ElapsedMilliseconds); bytes=$($bodyBytes.Length)"
 
     $httpResponse = $null
     try {
+        $timer.Restart()
         try {
             $httpResponse = [System.Net.HttpWebResponse]$request.GetResponse()
         } catch [System.Net.WebException] {
@@ -62,8 +75,11 @@ function Invoke-TransmissionHttpRequest {
                 throw
             }
         }
+        $timer.Stop()
+        Write-Log "RPC $RequestLabel RESPONSE-HEADERS: elapsed-ms=$($timer.ElapsedMilliseconds); status=$([int]$httpResponse.StatusCode)"
 
         $content = ''
+        $timer.Restart()
         $responseStream = $httpResponse.GetResponseStream()
         if ($responseStream) {
             $reader = New-Object System.IO.StreamReader($responseStream, [Text.Encoding]::UTF8, $true)
@@ -73,6 +89,8 @@ function Invoke-TransmissionHttpRequest {
                 $reader.Dispose()
             }
         }
+        $timer.Stop()
+        Write-Log "RPC $RequestLabel READ-BODY: elapsed-ms=$($timer.ElapsedMilliseconds); bytes=$([Text.Encoding]::UTF8.GetByteCount($content))"
 
         return [pscustomobject]@{
             StatusCode = [int]$httpResponse.StatusCode
@@ -81,11 +99,14 @@ function Invoke-TransmissionHttpRequest {
             Content = $content
         }
     } finally {
+        $totalTimer.Stop()
+        Write-Log "RPC $RequestLabel TOTAL: elapsed-ms=$($totalTimer.ElapsedMilliseconds)"
         if ($httpResponse) { $httpResponse.Dispose() }
     }
 }
 
 $currentStage = 'file validation'
+$handlerTimer = [System.Diagnostics.Stopwatch]::StartNew()
 try {
     Write-Log "START FILE HANDLER: $TorrentPath"
     if ([IO.Path]::GetExtension($TorrentPath) -ine '.torrent') {
@@ -122,6 +143,24 @@ try {
         $headers.Authorization = 'Basic ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($credential.UserName + ':' + $plainPassword))
     }
 
+    $currentStage = 'Transmission RPC DNS lookup'
+    $dnsTimer = [System.Diagnostics.Stopwatch]::StartNew()
+    $addresses = [System.Net.Dns]::GetHostAddresses($rpcUri.DnsSafeHost)
+    $dnsTimer.Stop()
+    $addressList = ($addresses | ForEach-Object { $_.IPAddressToString }) -join ','
+    $proxyDescription = 'unknown'
+    try {
+        $defaultProxy = [System.Net.WebRequest]::DefaultWebProxy
+        if ($null -eq $defaultProxy -or $defaultProxy.IsBypassed($rpcUri)) {
+            $proxyDescription = 'direct'
+        } else {
+            $proxyDescription = [string]$defaultProxy.GetProxy($rpcUri).Authority
+        }
+    } catch {
+        $proxyDescription = "unavailable: $($_.Exception.Message)"
+    }
+    Write-Log "RPC TARGET: $rpcTarget; dns-ms=$($dnsTimer.ElapsedMilliseconds); addresses=$addressList; route=$proxyDescription"
+
     $arguments = @{
         metainfo = [Convert]::ToBase64String($torrentBytes)
         paused = $false
@@ -129,12 +168,12 @@ try {
     $payload = @{ method = 'torrent-add'; arguments = $arguments } | ConvertTo-Json -Depth 8 -Compress
     $payloadBytes = [Text.Encoding]::UTF8.GetByteCount($payload)
 
-    # Send the real torrent-add request first. If Transmission replies with 409,
-    # it has not processed that request; retry the exact same payload once with
-    # the X-Transmission-Session-Id returned in the response.
+    # Send the real torrent-add request first. Transmission normally returns
+    # HTTP 409 with its current session ID; that response does not process the
+    # operation, so retry the exact same payload once with the returned ID.
     $currentStage = 'Transmission RPC request'
-    Write-Log "RPC ADD REQUEST: file=$fileName; target=$rpcTarget; payload-bytes=$payloadBytes; session-id=absent; timeout-ms=$rpcTimeoutMilliseconds"
-    $response = Invoke-TransmissionHttpRequest -Uri $config.rpcUrl -Payload $payload -Headers $headers -TimeoutMilliseconds $rpcTimeoutMilliseconds
+    Write-Log "RPC ADD REQUEST: file=$fileName; payload-bytes=$payloadBytes; timeout-ms=$rpcTimeoutMilliseconds"
+    $response = Invoke-TransmissionHttpRequest -Uri $config.rpcUrl -Payload $payload -Headers $headers -RequestLabel 'INITIAL' -TimeoutMilliseconds $rpcTimeoutMilliseconds
 
     if ($response.StatusCode -eq 409) {
         if ([string]::IsNullOrWhiteSpace($response.SessionId)) {
@@ -142,7 +181,7 @@ try {
         }
         $headers['X-Transmission-Session-Id'] = $response.SessionId
         Write-Log 'RPC SESSION CHALLENGE: HTTP 409 received; retrying the same torrent-add payload once with the returned session ID.'
-        $response = Invoke-TransmissionHttpRequest -Uri $config.rpcUrl -Payload $payload -Headers $headers -TimeoutMilliseconds $rpcTimeoutMilliseconds
+        $response = Invoke-TransmissionHttpRequest -Uri $config.rpcUrl -Payload $payload -Headers $headers -RequestLabel 'RETRY' -TimeoutMilliseconds $rpcTimeoutMilliseconds
     }
 
     Write-Log "RPC ADD RESPONSE: HTTP $($response.StatusCode) $($response.StatusDescription)"
@@ -187,9 +226,12 @@ try {
         Clear-Content -LiteralPath $logPath
         Write-Log 'Log rotated after 30 days.'
     }
+    $handlerTimer.Stop()
+    Write-Log "HANDLER COMPLETE: elapsed-ms=$($handlerTimer.ElapsedMilliseconds)"
 } catch {
+    $handlerTimer.Stop()
     $failureMessage = $_.Exception.Message
-    try { Write-Log "ERROR FILE: stage=$currentStage; $failureMessage" } catch {}
+    try { Write-Log "HANDLER FAILED: stage=$currentStage; elapsed-ms=$($handlerTimer.ElapsedMilliseconds); $failureMessage" } catch {}
     try {
         Add-Type -AssemblyName PresentationFramework
         [System.Windows.MessageBox]::Show("Could not add the .torrent file to Transmission during $currentStage. $failureMessage See $logPath", 'Magnet to NAS') | Out-Null
