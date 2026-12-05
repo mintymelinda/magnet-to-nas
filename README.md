@@ -19,7 +19,7 @@ cd magnet-to-nas
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-The installer asks for the Transmission RPC URL and credentials. The default RPC URL is:
+The installer asks for the Transmission RPC URL and credentials. It registers **Magnet to NAS** as a per-user Windows application for the `magnet:` URL scheme, not as `powershell.exe`. It then opens the Windows Default Apps page for Magnet to NAS. Choose **Set default** (or assign the `MAGNET` link type to Magnet to NAS). Windows protects the user's default-app choice, so this is a required one-time approval; the installer does not bypass it. The default RPC URL is:
 
 ```
 http://bigstorageparty.local:9091/transmission/rpc/
@@ -27,7 +27,7 @@ http://bigstorageparty.local:9091/transmission/rpc/
 
 It stores the password encrypted with Windows DPAPI for the current Windows user, installs the handler under `%LOCALAPPDATA%\MagnetToNAS`, and registers the `magnet:` protocol for the current user. No administrator privileges should be needed.
 
-After installation, click a magnet link. Windows may ask you to choose the newly registered handler the first time.
+Once **Magnet to NAS** is selected as the `MAGNET` default in Windows Settings, click a magnet link and approve the browser's confirmation prompt.
 
 ## Transmission requirements
 
