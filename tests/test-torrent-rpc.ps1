@@ -134,8 +134,10 @@ try {
     $torrentBytes = [Text.Encoding]::ASCII.GetBytes('d4:infod4:name4:testee')
     [IO.File]::WriteAllBytes($torrentPath, $torrentBytes)
 
-    & $handlerPath -TorrentPath $torrentPath
-    if ($LASTEXITCODE -ne 0) { throw "Handler exited with code $LASTEXITCODE." }
+    $powershellExe = Join-Path $PSHOME 'powershell.exe'
+    & $powershellExe -NoLogo -NoProfile -ExecutionPolicy Bypass -File $handlerPath $torrentPath
+    $handlerExitCode = $LASTEXITCODE
+    if ($handlerExitCode -ne 0) { throw "Handler exited with code $handlerExitCode." }
 
     $serverWait = Wait-Job -Job $serverJob -Timeout 10
     if (-not $serverWait) { throw 'Mock Transmission server did not receive the expected retry request.' }
