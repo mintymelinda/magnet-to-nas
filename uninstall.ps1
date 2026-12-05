@@ -15,7 +15,7 @@ $torrentCommandKey = Join-Path $torrentProgIdKey 'shell\open\command'
 $magnetCommand = if (Test-Path $magnetCommandKey) { (Get-Item $magnetCommandKey).GetValue('') } else { '' }
 $torrentCommand = if (Test-Path $torrentCommandKey) { (Get-Item $torrentCommandKey).GetValue('') } else { '' }
 $ownsMagnetHandler = $magnetCommand -like '*\MagnetToNAS\add-magnet.ps1*'
-$ownsTorrentHandler = $torrentCommand -like '*\MagnetToNAS\add-torrent-file.ps1*'
+$ownsTorrentHandler = ($torrentCommand -like '*\MagnetToNAS\launch-torrent.vbs*') -or ($torrentCommand -like '*\MagnetToNAS\add-torrent-file.ps1*')
 
 if ($ownsMagnetHandler -or $ownsTorrentHandler) {
     if ($ownsMagnetHandler) {

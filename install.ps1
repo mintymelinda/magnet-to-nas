@@ -8,12 +8,15 @@ $handlerPath = Join-Path $installDir 'add-magnet.ps1'
 $sourceHandler = Join-Path $PSScriptRoot 'add-magnet.ps1'
 $torrentHandlerPath = Join-Path $installDir 'add-torrent-file.ps1'
 $sourceTorrentHandler = Join-Path $PSScriptRoot 'add-torrent-file.ps1'
+$torrentLauncherPath = Join-Path $installDir 'launch-torrent.vbs'
+$sourceTorrentLauncher = Join-Path $PSScriptRoot 'launch-torrent.vbs'
 $protocolKey = 'HKCU:\Software\Classes\magnet'
 $rpcDefault = 'http://bigstorageparty.local:9091/transmission/rpc/'
 $powershellExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 if (-not (Test-Path -LiteralPath $powershellExe)) { throw 'Windows PowerShell 5.1 was not found at the expected Windows system path.' }
 if (-not (Test-Path -LiteralPath $sourceHandler)) { throw 'add-magnet.ps1 is missing. Run the installer from the cloned repository directory.' }
 if (-not (Test-Path -LiteralPath $sourceTorrentHandler)) { throw 'add-torrent-file.ps1 is missing. Run the installer from the updated repository directory.' }
+if (-not (Test-Path -LiteralPath $sourceTorrentLauncher)) { throw 'launch-torrent.vbs is missing. Run the installer from the updated repository directory.' }
 function Read-NonEmpty([string]$Prompt, [string]$Default = '') {
     while ($true) {
         if ($Default) { $value = Read-Host "$Prompt [$Default]"; if ([string]::IsNullOrWhiteSpace($value)) { $value = $Default } }
@@ -46,10 +49,13 @@ if ((Test-Path $protocolKey) -and -not $alreadyOwnedByMagnetToNAS -and -not (Tes
 }
 Copy-Item -LiteralPath $sourceHandler -Destination $handlerPath -Force
 Copy-Item -LiteralPath $sourceTorrentHandler -Destination $torrentHandlerPath -Force
+Copy-Item -LiteralPath $sourceTorrentLauncher -Destination $torrentLauncherPath -Force
 $config = [ordered]@{ rpcUrl = $rpcUrl; authentication = ($useAuth -match '^(y|yes)$'); username = $username; encryptedPassword = $encryptedPassword }
 $config | ConvertTo-Json | Set-Content -LiteralPath $configPath -Encoding UTF8
 $command = '"' + $powershellExe + '" -NoLogo -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $handlerPath + '" "%1"'
-$torrentCommand = '"' + $powershellExe + '" -NoLogo -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $torrentHandlerPath + '" "%1"'
+$wscriptExe = Join-Path $env:SystemRoot 'System32\wscript.exe'
+if (-not (Test-Path -LiteralPath $wscriptExe)) { throw 'Windows Script Host was not found at the expected Windows system path.' }
+$torrentCommand = '"' + $wscriptExe + '" //B //NoLogo "' + $torrentLauncherPath + '" "%1"'
 
 # Register an application-specific ProgID and advertise it to Windows Default Apps.
 # Windows 10/11 require the user to choose the default; an installer must not

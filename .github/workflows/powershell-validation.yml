@@ -45,8 +45,9 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $installer = Get-Content -LiteralPath 'install.ps1' -Raw
           $handler = Get-Content -LiteralPath 'add-torrent-file.ps1' -Raw
+          $launcher = Get-Content -LiteralPath 'launch-torrent.vbs' -Raw
 
-          foreach ($required in @('FileAssociations', 'OpenWithProgids', '.torrent')) {
+          foreach ($required in @('FileAssociations', 'OpenWithProgids', '.torrent', 'launch-torrent.vbs', 'wscript.exe')) {
             if ($installer -notmatch [regex]::Escape($required)) {
               throw "Installer is missing required .torrent registration: $required"
             }
@@ -57,3 +58,27 @@ jobs:
               throw "Torrent handler is missing required Transmission RPC behavior: $required"
             }
           }
+
+          foreach ($required in @('WScript.Arguments(0)', 'add-torrent-file.ps1', '-STA', 'shell.Run command, 0, False')) {
+            if ($launcher -notmatch [regex]::Escape($required)) {
+              throw "Torrent launcher is missing required hidden-launch behavior: $required"
+            }
+          }
+
+      - name: Parse and validate Windows Script Host launcher
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $cscript = Join-Path $env:SystemRoot 'System32\cscript.exe'
+          if (-not (Test-Path -LiteralPath $cscript)) {
+            throw 'Windows Script Host cscript.exe is not available on this runner.'
+          }
+
+          & $cscript //NoLogo '.\launch-torrent.vbs'
+          $launcherExitCode = $LASTEXITCODE
+          Write-Host "Windows Script Host launcher exit code: $launcherExitCode"
+          if ($launcherExitCode -ne 2) {
+            throw "Expected launcher argument validation exit code 2, got $launcherExitCode."
+          }
+          # The expected native exit code must not become the Actions step's exit code.
+          $global:LASTEXITCODE = 0
