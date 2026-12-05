@@ -67,7 +67,9 @@ jobs:
             throw 'Windows Script Host cscript.exe is not available on this runner.'
           }
 
-          & $cscript //B //NoLogo '.\launch-torrent.vbs'
-          if ($LASTEXITCODE -ne 2) {
-            throw "Expected launcher argument validation exit code 2, got $LASTEXITCODE."
+          & $cscript //NoLogo '.\launch-torrent.vbs'
+          $launcherExitCode = $LASTEXITCODE
+          Write-Host "Windows Script Host launcher exit code: $launcherExitCode"
+          if ($launcherExitCode -ne 2) {
+            throw "Expected launcher argument validation exit code 2, got $launcherExitCode."
           }
